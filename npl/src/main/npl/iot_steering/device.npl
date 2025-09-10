@@ -1,0 +1,72 @@
+package iot_steering;
+
+use connector.v1.blockchain.ArgData
+use connector.v1.blockchain.Address
+use connector.v1.blockchain.Uint256
+use connector.v1.blockchain.BlockchainFunction
+use connector.v1.blockchain.BlockchainFunctionMessage
+use connector.v1.blockchain.BlockchainFunctionResponse
+use connector.v1.blockchain.BlockchainStatus
+use connector.v1.blockchain.BlockchainType
+
+// https://testnet.snowtrace.io/tx/{{hash}}
+// https://testnet.snowtrace.io/tx/0x3ed85c418dc068e93a37975c3ce6767c8dfd1ef5d5414518a8d1d25f60c63645
+
+@api
+protocol[iotDevice] Device(    var key: Text,    var smartContract: SmartContract,    var customerWalletAddress: Text) 
+{
+    initial state off;
+    state on;
+
+        var org: List<Number> = listOf(1, 100);
+
+    @api
+    permission[iotDevice] HandleData(device_id: Text, co2: Text, timestamp: Text){
+        info(device_id + "|" + co2 + "|" +timestamp);
+
+        // Messwerte pro Organisation(Device) aufsummieren
+        // Summe 1x pro Jahr in Blockchain schreiben
+        
+    }
+    @api
+    permission[iotDevice] submitConsumptionRequest() {
+        // var priceEvent: Optional<PriceEvent> = getPrice(marketPrice.prices, consumptionEvent.startTimestamp, consumptionEvent.endTimestamp);
+
+        // if (priceEvent.isPresent()) {
+        //     // make decision on consumption based on the last price event
+        //     if (priceEvent.getOrFail().price > threshold) {
+        //         if (Device.States.off != activeState().getOrFail()) {
+        //             // notify not consume
+        //             become off;
+        //         };
+        //         consumptionEvent = consumptionEvent.copy(consumption = 0);
+        //     } else {
+        //         if (Device.States.on != activeState().getOrFail()) {
+        //             // notify consume
+        //             become on;
+        //         };
+        //     };
+        // };
+
+        // if (consumptionEvent.consumption > 0) {
+        //     notify BlockchainFunctionMessage(
+        //         BlockchainFunction(
+        //             functionName = "recordUsageAndCharge",
+        //             contractAddress = this.smartContract.tokenContractAddress,
+        //             senderAddress = this.smartContract.ownerWalletAddress,
+        //             blockchainType = BlockchainType.Ethereum,
+        //             args = mapOf<Text, ArgData>(
+        //                 Pair("_customer", Address(this.customerWalletAddress)),
+        //                 Pair("_kWh", Uint256(consumptionEvent.consumption)),
+        //                 Pair("_priceTokens", Uint256(priceEvent.getOrElse(PriceEvent(0, now(), now())).price)),
+        //             )
+        //         )
+        //     ) resume consumptionCallback;
+        // };
+
+        // consumption = consumption.with(consumptionEvent);
+        info("Test");
+    };
+
+
+}
