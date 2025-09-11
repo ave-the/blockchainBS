@@ -235,8 +235,8 @@ services:
     image: curlimages/curl
     environment:
       VAULT_TOKEN: ${VAULT_TOKEN}
-      OWNER_ADDRESS: 0x2826D1d4B86ADB9642246351453F309f32cE8Fad
-      OWNER_PRIVATE_KEY: f31d2015920ae390ca1d12472ac3cddd55c340dab4e69d5d4b75133f7106dd32
+      OWNER_ADDRESS: 0x1A23bbc3fEaE5B05f7f1d66F0a47eeb5c302Ca11
+      OWNER_PRIVATE_KEY: 37c6627f47a826754e0276855abed7b6660141eb23d326a4133bbc53717fe2e1
     command:
       - /bin/sh
       - -c
