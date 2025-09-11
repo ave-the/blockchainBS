@@ -45,6 +45,9 @@ protocol[worker] SmartContract(
         ) resume contractDeploymentCallback;
     };
 
+
+
+
     @api
     permission[worker] contractDeploymentCallback(
         res: NotifyResult<BlockchainDeployResponse>

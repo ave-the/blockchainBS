@@ -104,6 +104,19 @@ protocol[iotDevice] Device(var key: Text, var smartContract: SmartContract, var 
 
 
     };
+
+    permission[issuer | connector] mint(addresses: List<Text>) | blockchainDeploymentInProgress, blockchainDeploymentFailed {
+notify BlockchainFunctionMessage(BlockchainFunction(
+    functionName = "distributeAnnualTokens",
+    contractAddress = this.smartContract.tokenContractAddress,
+    senderAddress = this.smartContract.ownerWalletAddress,
+    blockchainType = BlockchainType.Ethereum,
+    args =   mapOf<Text, ArgData>(
+                    Pair("positiveCompanies", addresses.map(function(a: Text) returns Address -> Address(a)))
+                )
+)) resume mintingCallback;
+
+}
     
 
 
