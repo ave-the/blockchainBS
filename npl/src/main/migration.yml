@@ -9,10 +9,10 @@ changesets:
         protocol: iot_steering/Setup
         action: initialise
         # wallets: owner, alice, bob, charlie # TODO: Update these with the wallets you control
-        arguments: "0x2826D1d4B86ADB9642246351453F309f32cE8Fad, 0x8A08C4553647469643a367dAD975836cD17eA4eA, 0xA7A6aF7a8640C3dcf1ff562DAd08b37056Ffa1Ef, 0x082Fcd162e4378faec6BAAE5A1905Ca52430DbA6"
+        arguments: "0x1A23bbc3fEaE5B05f7f1d66F0a47eeb5c302Ca11, 0xd22F8f05A8710B787082FE693466037E2dC42548, 0xb89b1A1983708f8CEacef949c3229917D50bA4D5, 0xBc2c09120E6bc8e13De366942B987148E66c1911"
       - npl-run:
         protocol: iot_steering/Setup
         action: initialise
         run-only: "HARDHAT"
         # wallets: owner, alice, bob, charlie
-        arguments: "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266, 0x70997970C51812dc3A010C7d01b50e0d17dc79C8, 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC, 0x90F79bf6EB2c4f870365E785982E1f101E93b906"
+        arguments: "0x1A23bbc3fEaE5B05f7f1d66F0a47eeb5c302Ca11, 0xd22F8f05A8710B787082FE693466037E2dC42548, 0xb89b1A1983708f8CEacef949c3229917D50bA4D5, 0xBc2c09120E6bc8e13De366942B987148E66c1911"

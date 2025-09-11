@@ -1,5 +1,10 @@
 package iot_steering;
 
+const walletAlice  = "0xd22F8f05A8710B787082FE693466037E2dC42548";
+const walletBob     = "0xb89b1A1983708f8CEacef949c3229917D50bA4D5";
+const walletcharlie = "0xBc2c09120E6bc8e13De366942B987148E66c1911";
+
+
 protocol[system] Setup() {
     permission[system] initialise(walletOwner: Text, walletAlice: Text, walletBob: Text, walletcharlie: Text) {
         initIotSteering(walletOwner, walletAlice, walletBob, walletcharlie);
