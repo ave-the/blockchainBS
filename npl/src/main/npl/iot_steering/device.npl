@@ -108,7 +108,7 @@ protocol[iotDevice] Device(var key: Text, var smartContract: SmartContract, var 
         //     EmissionsList = EmissionsList.with(EmissionRecord(_device_id, res, _timestamp));
         // };
 
-        HandledistributeAnnualTokens(listOf<Text>("0xd22F8f05A8710B787082FE693466037E2dC42548"));
+       this.HandledistributeAnnualTokens[iotDevice](listOf<Text>("0xd22F8f05A8710B787082FE693466037E2dC42548"));
     };
 
     permission[iotDevice] HandledistributeAnnualTokens(addresses: List<Text>) {
