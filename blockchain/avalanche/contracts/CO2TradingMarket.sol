@@ -1,95 +1,156 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
-import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
-import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import { ReentrancyGuard } from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
-/**
- * @title CO2TradingMarket
- * @dev Orderbook-basierter Handelsplatz für registrierte Organisationen
- */
-contract CO2TradingMarket is Ownable {
-    IERC20 public immutable co2Token;
+/// @title COO Sell Pool (only asks): Sellers escrow COO at a fixed price; buyers get best price first.
+/// @notice Price is AVAX (wei) per 1e18 COO. Assumes COO has 18 decimals.
+contract CooSellPool is ReentrancyGuard {
+    using SafeERC20 for IERC20;
 
-    uint256 public offerIdCounter;
-
-    struct Offer {
-        address seller;
-        uint256 amount;
-        uint256 pricePerTokenWei; // Preis pro Token in Wei
+    struct Ask {
+        address payable seller;
+        uint256 price;      // AVAX per 1e18 COO (wei)
+        uint256 remaining;  // COO remaining (18 decimals)
         bool active;
     }
 
-    mapping(uint256 => Offer) public offers;
-    mapping(address => bool) public registeredOrgs;
+    IERC20 public immutable coo;
+    uint256 public lastId;
+    mapping(uint256 => Ask) public asks;
 
-    event OrgRegistered(address org);
-    event OfferCreated(uint256 offerId, address indexed seller, uint256 amount, uint256 price);
-    event OfferAccepted(uint256 offerId, address indexed buyer);
+    event AskCreated(uint256 indexed id, address indexed seller, uint256 price, uint256 amount);
+    event AskFilled(uint256 indexed id, address indexed buyer, uint256 tokenAmount, uint256 avaxPaid);
+    event AskCancelled(uint256 indexed id, uint256 tokenReturned);
 
-    constructor(address _tokenAddress, address owner_) Ownable(owner_) {
-        co2Token = IERC20(_tokenAddress);
+    constructor(IERC20 _coo) {
+        coo = _coo;
     }
 
-    /* =============================
-                Access
-    ============================= */
+    /// @notice Create a sell position ("ask"): escrow amount COO at fixed price.
+    /// @param price AVAX per 1e18 COO (wei)
+    /// @param amount COO amount (18 decimals)
+    function createAsk(uint256 price, uint256 amount) external nonReentrant returns (uint256 id) {
+        require(price > 0, "price=0");
+        require(amount > 0, "amount=0");
 
-    function registerOrg(address org) external onlyOwner {
-        registeredOrgs[org] = true;
-        emit OrgRegistered(org);
-    }
+        // Pull COO into escrow
+        coo.safeTransferFrom(msg.sender, address(this), amount);
 
-    modifier onlyRegisteredOrg() {
-        require(registeredOrgs[msg.sender], "Not registered");
-        registerOrg(org1);
-        registerOrg(org2);
-    }
-
-    /* =============================
-                Trading
-    ============================= */
-
-    function createOffer(uint256 amount, uint256 pricePerTokenWei) external onlyRegisteredOrg {
-        require(amount > 0, "Amount = 0");
-        require(pricePerTokenWei > 0, "Price = 0");
-
-        // Token muss vorher via approve() freigegeben werden
-        require(co2Token.transferFrom(msg.sender, address(this), amount), "Transfer failed");
-
-        offers[++offerIdCounter] = Offer({
-            seller: msg.sender,
-            amount: amount,
-            pricePerTokenWei: pricePerTokenWei,
+        id = ++lastId;
+        asks[id] = Ask({
+            seller: payable(msg.sender),
+            price: price,
+            remaining: amount,
             active: true
         });
 
-        emit OfferCreated(offerIdCounter, msg.sender, amount, pricePerTokenWei);
+        emit AskCreated(id, msg.sender, price, amount);
     }
 
-    function acceptOffer(uint256 offerId) external payable onlyRegisteredOrg {
-        Offer storage offer = offers[offerId];
-        require(offer.active, "Offer inactive");
+    /// @notice Cancel your own ask; returns remaining COO.
+    function cancel(uint256 id) external nonReentrant {
+        Ask storage a = asks[id];
+        require(a.active, "inactive");
+        require(a.seller == msg.sender, "not seller");
 
-        uint256 totalPrice = offer.amount * offer.pricePerTokenWei;
-        require(msg.value == totalPrice, "Wrong ETH sent");
+        a.active = false;
+        uint256 rem = a.remaining;
+        a.remaining = 0;
+        if (rem > 0) coo.safeTransfer(msg.sender, rem);
 
-        offer.active = false;
-
-        // ETH an den Verkäufer
-        payable(offer.seller).transfer(msg.value);
-
-        // Token an den Käufer
-        require(co2Token.transfer(msg.sender, offer.amount), "Token transfer failed");
-
-        emit OfferAccepted(offerId, msg.sender);
+        emit AskCancelled(id, rem);
     }
 
-    /* =============================
-                Admin
-    ============================= */
-
-    function withdrawStuckEther() external onlyOwner {
-        payable(owner()).transfer(address(this).balance);
+    /// @notice View quote: total AVAX to buy exactly tokensWanted COO, best-price-first.
+    /// @return totalCost total AVAX required
+    /// @return enough whether full amount can be filled
+    /// @return tokensAvailable how many COO are actually available (<= tokensWanted)
+    function quoteBuy(uint256 tokensWanted) external view returns (uint256 totalCost, bool enough, uint256 tokensAvailable) {
+        (totalCost, tokensAvailable) = _simulateFill(tokensWanted);
+        enough = (tokensAvailable == tokensWanted);
     }
+
+    /// @notice Buy exactly tokensWanted COO, paying the sum over the cheapest asks.
+    /// Reverts if not enough liquidity or wrong AVAX sent.
+    function buyExactTokens(uint256 tokensWanted) external payable nonReentrant {
+        require(tokensWanted > 0, "amount=0");
+
+        (uint256 totalCost, uint256 canFill) = _simulateFill(tokensWanted);
+        require(canFill == tokensWanted, "not enough liquidity");
+        require(msg.value == totalCost, "wrong AVAX sent");
+
+        uint256 remainingToFill = tokensWanted;
+        while (remainingToFill > 0) {
+            uint256 id = _cheapestActiveAskId();
+            // should exist because _simulateFill succeeded
+            Ask storage a = asks[id];
+
+            uint256 take = a.remaining < remainingToFill ? a.remaining : remainingToFill;
+            uint256 pay = (take * a.price) / 1e18;
+
+            a.remaining -= take;
+            if (a.remaining == 0) a.active = false;
+
+            // Transfer COO to buyer
+            coo.safeTransfer(msg.sender, take);
+            // Pay seller
+            (bool ok, ) = a.seller.call{ value: pay }("");
+            require(ok, "AVAX xfer fail");
+
+            emit AskFilled(id, msg.sender, take, pay);
+
+            remainingToFill -= take;
+        }
+    }
+
+    // ---------------- internal helpers ----------------
+
+    function _simulateFill(uint256 tokensWanted) internal view returns (uint256 totalCost, uint256 tokensFilled) {
+        uint256 remaining = tokensWanted;
+        // We repeatedly pick the cheapest active ask (O(n^2) worst-case; fine for small N).
+        // For production scale, index by price or keep a heap/skip list off-chain.
+        // This is a view calc, so gas here doesn't matter.
+        bool[] memory used = new bool[](lastId + 1);
+
+        while (remaining > 0) {
+            (uint256 id, Ask memory best) = _cheapestActiveAskView(used);
+            if (id == 0) break; // no more liquidity
+
+            uint256 take = best.remaining < remaining ? best.remaining : remaining;
+            totalCost += (take * best.price) / 1e18;
+            tokensFilled += take;
+            remaining -= take;
+            used[id] = true; // mark consumed so we don't pick it again in this simulation
+        }
+    }
+
+    function _cheapestActiveAskView(bool[] memory used) internal view returns (uint256 id, Ask memory best) {
+        uint256 bestPrice = type(uint256).max;
+        for (uint256 i = 1; i <= lastId; i++) {
+            if (used[i]) continue;
+            Ask storage a = asks[i];
+            if (a.active && a.remaining > 0 && a.price < bestPrice) {
+                bestPrice = a.price;
+                id = i;
+                best = a;
+            }
+        }
+        // if none found, id stays 0
+    }
+
+    function _cheapestActiveAskId() internal view returns (uint256 id) {
+        uint256 bestPrice = type(uint256).max;
+        for (uint256 i = 1; i <= lastId; i++) {
+            Ask storage a = asks[i];
+            if (a.active && a.remaining > 0 && a.price < bestPrice) {
+                bestPrice = a.price;
+                id = i;
+            }
+        }
+    }
+
+    receive() external payable {}
 }

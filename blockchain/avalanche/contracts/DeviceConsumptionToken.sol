@@ -4,56 +4,176 @@ pragma solidity ^0.8.27;
 
 import {ERC20} from "@openzeppelin/contracts/token/ERC20/ERC20.sol";
 import {ERC20Burnable} from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol";
-import {ERC20Permit} from "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
+import {ERC20Permit} from "@openZeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
- 
- /* Beschreibung */
 
-
-“Owner defines how many tokens are minted and burned”
-Use mint(...), batchMint(...) and ownerBurnFrom(...). (Holders can still burn their own via burn(...) / burnFrom(...).)
-
-“Distribute tokens to different accounts”
-Use batchTransfer(...) for per-recipient amounts or airdropEqual(...) for a fixed amount per address. These move tokens from the owner’s balance—so mint first (to owner) if needed.
-
-Quick usage examples
-
-Mint 1,000 to owner, then airdrop 10 each to 50 recipients:
-
-mint(owner, 1000e18)
-
-airdropEqual(recipients, 10e18)
-
-Mint directly to recipients:
-
-batchMint([addr1, addr2], [100e18, 250e18])
-
-Burn 500 from a specific account:
-
-ownerBurnFrom(user, 500e18)
-
-
+/**
+ * @title CO2 Certificate Token with Advanced Distribution Logic
+ * @dev ERC20 Token that represents CO2 emission rights with sophisticated distribution
+ * mechanisms based on previous year's performance.
+ */
 contract DeviceConsumptionToken is ERC20, ERC20Burnable, Ownable, ERC20Permit {
     event BatchMint(address indexed by, address[] to, uint256[] amounts);
     event BatchTransfer(address indexed by, address[] to, uint256[] amounts);
     event OwnerBurn(address indexed by, address indexed from, uint256 amount);
+    event EmissionsReported(address indexed company, uint256 emissions, uint256 tokensBurned);
+    event NewFiscalYear(uint256 year, uint256 totalSupply);
+    event TokensAuctioned(address indexed buyer, uint256 amount, uint256 price);
+    event TokensTraded(address indexed from, address indexed to, uint256 amount);
 
-    constructor(address initialOwner)
+    // Oracle address that can report emissions data
+    address public oracleAddress;
+    
+    // Mapping to track company performance (surplus from previous year)
+    mapping(address => uint256) public surpluses;
+    
+    // Mapping to track last emission report per company
+    mapping(address => uint256) public lastReportedEmissions;
+    
+    // Current annual total supply
+    uint256 public annualTotalSupply;
+    
+    // Initial annual total supply
+    uint256 public constant INITIAL_TOTAL_SUPPLY = 3000 * 10**18;
+    
+    // Current fiscal year (1 = first year)
+    uint256 public fiscalYear = 1;
+    
+    // Timestamp when the contract was deployed
+    uint256 public immutable deploymentTime;
+    
+    // Duration of a fiscal year in seconds (1 year = 365 days)
+    uint256 public constant FISCAL_YEAR_DURATION = 365 days;
+    
+    // Fixed price for token auctions (in wei)
+    uint256 public fixedTokenPrice = 0.01 ether;
+    
+    // Address where auction funds are sent
+    address payable public treasury;
+    
+    // Track which companies have received their allocation for the current year
+    mapping(uint256 => mapping(address => bool)) public hasReceivedAnnualAllocation;
+
+    constructor(address initialOwner, address _oracleAddress, address payable _treasury)
         ERC20("CO2 Certificat", "COO")
         Ownable(initialOwner)
         ERC20Permit("CO2 Certificat")
-    {}
+    {
+        oracleAddress = _oracleAddress;
+        treasury = _treasury;
+        annualTotalSupply = INITIAL_TOTAL_SUPPLY;
+        deploymentTime = block.timestamp;
+    }
+
+    /* =========================
+         FISCAL YEAR MANAGEMENT
+       ========================= */
+
+    /// @notice Check if a new fiscal year should start
+    function checkAndUpdateFiscalYear() public {
+        uint256 yearsPassed = (block.timestamp - deploymentTime) / FISCAL_YEAR_DURATION;
+        
+        if (yearsPassed >= fiscalYear) {
+            // We're in a new fiscal year
+            fiscalYear = yearsPassed + 1;
+            
+            // Reduce total supply by 10% each year
+            annualTotalSupply = (annualTotalSupply * 90) / 100;
+            
+            emit NewFiscalYear(fiscalYear, annualTotalSupply);
+        }
+    }
+
+    /* =========================
+         TOKEN DISTRIBUTION LOGIC
+       ========================= */
+
+    /// @notice Distribute tokens according to the new rules (60% to positive companies, 30% auction, 10% trading)
+    function distributeAnnualTokens(address[] calldata positiveCompanies) external onlyOwner {
+        checkAndUpdateFiscalYear();
+        
+        require(fiscalYear > 1, "First year uses initial distribution");
+        
+        uint256 totalToDistribute = annualTotalSupply;
+        uint256 forPositiveCompanies = (totalToDistribute * 60) / 100;
+        uint256 forAuction = (totalToDistribute * 30) / 100;
+        uint256 forTrading = totalToDistribute - forPositiveCompanies - forAuction; // 10%
+        
+        // Distribute 60% to positive companies (proportional to their surplus)
+        _distributeToPositiveCompanies(positiveCompanies, forPositiveCompanies);
+        
+        // Mint 30% for auction (kept in contract)
+        _mint(address(this), forAuction);
+        
+        // Mint 10% for trading (to owner for further distribution)
+        _mint(owner(), forTrading);
+    }
+
+    /// @notice Internal function to distribute tokens to positive companies
+    function _distributeToPositiveCompanies(address[] calldata companies, uint256 totalAmount) internal {
+        // Calculate total surplus to determine distribution proportions
+        uint256 totalSurplus;
+        for (uint256 i = 0; i < companies.length; i++) {
+            totalSurplus += surpluses[companies[i]];
+        }
+        
+        require(totalSurplus > 0, "No surplus to distribute");
+        
+        // Distribute tokens proportionally to each company's surplus
+        for (uint256 i = 0; i < companies.length; i++) {
+            uint256 companyShare = (totalAmount * surpluses[companies[i]]) / totalSurplus;
+            _mint(companies[i], companyShare);
+            hasReceivedAnnualAllocation[fiscalYear][companies[i]] = true;
+        }
+    }
+
+    /// @notice Purchase tokens at fixed price (30% allocation)
+    function purchaseTokens(uint256 amount) external payable {
+        require(amount > 0, "Amount must be positive");
+        uint256 totalCost = amount * fixedTokenPrice;
+        require(msg.value >= totalCost, "Insufficient payment");
+        
+        // Transfer tokens from contract to buyer
+        _transfer(address(this), msg.sender, amount);
+        
+        // Send funds to treasury
+        (bool sent, ) = treasury.call{value: totalCost}("");
+        require(sent, "Failed to send Ether to treasury");
+        
+        // Refund excess payment
+        if (msg.value > totalCost) {
+            payable(msg.sender).transfer(msg.value - totalCost);
+        }
+        
+        emit TokensAuctioned(msg.sender, amount, fixedTokenPrice);
+    }
 
     /* =========================
                 MINT
        ========================= */
 
-    /// @notice Mint tokens to a single address.
+    /// @notice Initial mint for first year
+    function initialMint(address[] calldata companies) external onlyOwner {
+        require(fiscalYear == 1, "Only for first year");
+        
+        uint256 amountPerCompany = annualTotalSupply / companies.length;
+        uint256[] memory amounts = new uint256[](companies.length);
+        
+        for (uint256 i = 0; i < companies.length; i++) {
+            amounts[i] = amountPerCompany;
+            _mint(companies[i], amountPerCompany);
+            hasReceivedAnnualAllocation[fiscalYear][companies[i]] = true;
+        }
+        
+        emit BatchMint(msg.sender, companies, amounts);
+    }
+
+    /// @notice Regular mint function
     function mint(address to, uint256 amount) public onlyOwner {
         _mint(to, amount);
     }
 
-    /// @notice Mint tokens to many addresses in one call.
+    /// @notice Batch mint function
     function batchMint(address[] calldata to, uint256[] calldata amounts) external onlyOwner {
         uint256 len = to.length;
         require(len == amounts.length, "Length mismatch");
@@ -67,8 +187,29 @@ contract DeviceConsumptionToken is ERC20, ERC20Burnable, Ownable, ERC20Permit {
                 BURN
        ========================= */
 
-    /// @notice Owner can burn tokens from any address (e.g., for clawback of CO2 certificates).
-    /// @dev Uses internal _burn, so no allowance is required.
+    /// @notice Report emissions and update company surplus
+    function reportEmissions(address company, uint256 emissions) external {
+        require(msg.sender == oracleAddress, "Only oracle can report emissions");
+        
+        uint256 tokensToBurn = emissions * 10**18;
+        uint256 currentBalance = balanceOf(company);
+        
+        lastReportedEmissions[company] = emissions;
+        
+        if (tokensToBurn <= currentBalance) {
+            // Company has surplus
+            _burn(company, tokensToBurn);
+            surpluses[company] = currentBalance - tokensToBurn;
+            emit EmissionsReported(company, emissions, tokensToBurn);
+        } else {
+            // Company has deficit - burn all and set surplus to 0
+            _burn(company, currentBalance);
+            surpluses[company] = 0;
+            emit EmissionsReported(company, emissions, currentBalance);
+        }
+    }
+
+    /// @notice Owner can burn tokens from any address
     function ownerBurnFrom(address from, uint256 amount) external onlyOwner {
         _burn(from, amount);
         emit OwnerBurn(msg.sender, from, amount);
@@ -78,8 +219,7 @@ contract DeviceConsumptionToken is ERC20, ERC20Burnable, Ownable, ERC20Permit {
              DISTRIBUTE
        ========================= */
 
-    /// @notice Distribute differing amounts from the owner's balance to many addresses.
-    /// @dev Requires the owner to hold at least the sum of amounts.
+    /// @notice Distribute differing amounts from the owner's balance
     function batchTransfer(address[] calldata to, uint256[] calldata amounts) external onlyOwner {
         uint256 len = to.length;
         require(len == amounts.length, "Length mismatch");
@@ -91,16 +231,51 @@ contract DeviceConsumptionToken is ERC20, ERC20Burnable, Ownable, ERC20Permit {
         emit BatchTransfer(msg.sender, to, amounts);
     }
 
-    /// @notice Distribute the same amount to each recipient from the owner's balance.
+    /// @notice Distribute the same amount to each recipient
     function airdropEqual(address[] calldata to, uint256 amountEach) external onlyOwner {
         address sender = owner();
         for (uint256 i = 0; i < to.length; i++) {
             _transfer(sender, to[i], amountEach);
         }
 
-        // Build a small amounts array for the event (optional clarity)
         uint256[] memory amounts = new uint256[](to.length);
         for (uint256 i = 0; i < to.length; i++) amounts[i] = amountEach;
         emit BatchTransfer(msg.sender, to, amounts);
+    }
+
+    /* =========================
+             GETTERS & SETTERS
+       ========================= */
+
+    /// @notice Get company's current surplus
+    function getSurplus(address company) external view returns (uint256) {
+        return surpluses[company];
+    }
+
+    /// @notice Update oracle address
+    function setOracleAddress(address newOracle) external onlyOwner {
+        oracleAddress = newOracle;
+    }
+
+    /// @notice Update fixed token price
+    function setFixedTokenPrice(uint256 newPrice) external onlyOwner {
+        fixedTokenPrice = newPrice;
+    }
+
+    /// @notice Update treasury address
+    function setTreasury(address payable newTreasury) external onlyOwner {
+        treasury = newTreasury;
+    }
+
+    /// @notice Manual fiscal year advance (for testing)
+    function manualAdvanceFiscalYear() external onlyOwner {
+        fiscalYear++;
+        annualTotalSupply = (annualTotalSupply * 90) / 100;
+        emit NewFiscalYear(fiscalYear, annualTotalSupply);
+    }
+
+    /// @notice Check if a company has received allocation for current year
+    function hasAllocation(address company) external view returns (bool) {
+        return hasReceivedAnnualAllocation[fiscalYear][company];
     }
 }
