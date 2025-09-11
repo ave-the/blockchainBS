@@ -20,6 +20,8 @@ contract DeviceConsumptionToken is ERC20, ERC20Burnable, Ownable, ERC20Permit {
     event NewFiscalYear(uint256 year, uint256 totalSupply);
     event TokensAuctioned(address indexed buyer, uint256 amount, uint256 price);
     event TokensTraded(address indexed from, address indexed to, uint256 amount);
+    // New event for batch emissions reporting
+    event BatchEmissionsReported(address indexed by, uint256 totalRecords, uint256 totalTokensBurned);
 
     // Oracle address that can report emissions data
     address public oracleAddress;
@@ -53,6 +55,13 @@ contract DeviceConsumptionToken is ERC20, ERC20Burnable, Ownable, ERC20Permit {
     
     // Track which companies have received their allocation for the current year
     mapping(uint256 => mapping(address => bool)) public hasReceivedAnnualAllocation;
+
+    // Structure for emission records
+    struct EmissionRecord {
+        string id;
+        uint256 emissions;
+        uint256 year;
+    }
 
     constructor(address initialOwner, address _oracleAddress, address payable _treasury)
         ERC20("CO2 Certificat", "COO")
@@ -149,6 +158,81 @@ contract DeviceConsumptionToken is ERC20, ERC20Burnable, Ownable, ERC20Permit {
     }
 
     /* =========================
+         EMISSIONS PROCESSING
+       ========================= */
+
+    /// @notice Process a list of emission records
+    /// @dev This function can only be called by the oracle address
+    /// @param records Array of EmissionRecord structs containing emission data
+    function processEmissionRecords(EmissionRecord[] calldata records) external {
+        require(msg.sender == oracleAddress, "Only oracle can process emission records");
+        require(records.length > 0, "No records provided");
+        
+        uint256 totalTokensBurned = 0;
+        
+        for (uint256 i = 0; i < records.length; i++) {
+            // Convert string ID to address (simplified approach)
+            // In a real implementation, you'd need a mapping from ID to address
+            address company = _idToAddress(records[i].id);
+            
+            uint256 emissions = records[i].emissions;
+            uint256 tokensToBurn = emissions * 10**18;
+            uint256 currentBalance = balanceOf(company);
+            
+            lastReportedEmissions[company] = emissions;
+            
+            if (tokensToBurn <= currentBalance) {
+                // Company has surplus
+                _burn(company, tokensToBurn);
+                surpluses[company] = currentBalance - tokensToBurn;
+                totalTokensBurned += tokensToBurn;
+                emit EmissionsReported(company, emissions, tokensToBurn);
+            } else {
+                // Company has deficit - burn all and set surplus to 0
+                _burn(company, currentBalance);
+                surpluses[company] = 0;
+                totalTokensBurned += currentBalance;
+                emit EmissionsReported(company, emissions, currentBalance);
+            }
+        }
+        
+        emit BatchEmissionsReported(msg.sender, records.length, totalTokensBurned);
+    }
+
+    /// @notice Helper function to convert string ID to address
+    /// @dev This is a simplified implementation. In a real scenario, you'd need
+    /// a proper mapping system to associate IDs with addresses
+    function _idToAddress(string memory id) internal pure returns (address) {
+        // Convert string to bytes and hash it to create a deterministic address
+        bytes32 hash = keccak256(abi.encodePacked(id));
+        
+        // Convert hash to address (take last 20 bytes)
+        return address(uint160(uint256(hash)));
+    }
+
+    /// @notice Report emissions and update company surplus (single record)
+    function reportEmissions(address company, uint256 emissions) external {
+        require(msg.sender == oracleAddress, "Only oracle can report emissions");
+        
+        uint256 tokensToBurn = emissions * 10**18;
+        uint256 currentBalance = balanceOf(company);
+        
+        lastReportedEmissions[company] = emissions;
+        
+        if (tokensToBurn <= currentBalance) {
+            // Company has surplus
+            _burn(company, tokensToBurn);
+            surpluses[company] = currentBalance - tokensToBurn;
+            emit EmissionsReported(company, emissions, tokensToBurn);
+        } else {
+            // Company has deficit - burn all and set surplus to 0
+            _burn(company, currentBalance);
+            surpluses[company] = 0;
+            emit EmissionsReported(company, emissions, currentBalance);
+        }
+    }
+
+    /* =========================
                 MINT
        ========================= */
 
@@ -186,28 +270,6 @@ contract DeviceConsumptionToken is ERC20, ERC20Burnable, Ownable, ERC20Permit {
     /* =========================
                 BURN
        ========================= */
-
-    /// @notice Report emissions and update company surplus
-    function reportEmissions(address company, uint256 emissions) external {
-        require(msg.sender == oracleAddress, "Only oracle can report emissions");
-        
-        uint256 tokensToBurn = emissions * 10**18;
-        uint256 currentBalance = balanceOf(company);
-        
-        lastReportedEmissions[company] = emissions;
-        
-        if (tokensToBurn <= currentBalance) {
-            // Company has surplus
-            _burn(company, tokensToBurn);
-            surpluses[company] = currentBalance - tokensToBurn;
-            emit EmissionsReported(company, emissions, tokensToBurn);
-        } else {
-            // Company has deficit - burn all and set surplus to 0
-            _burn(company, currentBalance);
-            surpluses[company] = 0;
-            emit EmissionsReported(company, emissions, currentBalance);
-        }
-    }
 
     /// @notice Owner can burn tokens from any address
     function ownerBurnFrom(address from, uint256 amount) external onlyOwner {
