@@ -81,20 +81,24 @@ protocol[iotDevice] Device(var key: Text, var smartContract: SmartContract, var 
 
         // // TestMap.filter(function(k: Number, v: EmissionRecord) -> k == timestamp && v.device_id == device_id) == filteredMap;
         info("device_id: " + _device_id.toText());
-        filteredList = EmissionsList.filter(function(a: EmissionRecord) -> a.device_id == _device_id && a.timestamp == _timestamp);
-        // filteredMap = TestMap.filter(function(k: Number, v: EmissionRecord) -> v.device_id == device_id);
-        // EmissionsList.findFirstOrNone(function(a: EmissionRecord) -> a.device_id == _device_id && a.timestamp == _timestamp);
+        // filteredList = EmissionsList.filter(function(a: EmissionRecord) -> a.device_id == _device_id && a.timestamp == _timestamp);
+        // // filteredMap = TestMap.filter(function(k: Number, v: EmissionRecord) -> v.device_id == device_id);
+        // // EmissionsList.findFirstOrNone(function(a: EmissionRecord) -> a.device_id == _device_id && a.timestamp == _timestamp);
         filteredList = EmissionsList.map(function(a: EmissionRecord) -> a.device_id == _device_id && a.timestamp == _timestamp);
         if (filteredList.size() == 0){
-            EmissionsList.with(EmissionRecord(_device_id, _co2, _timestamp));
+            EmissionsList = EmissionsList.with(EmissionRecord(_device_id, _co2, _timestamp));
         } else if(filteredList.size() == 1){
             // EmissionRecord temp = filteredList.get(0);
             // temp.data_sum = temp.data_sum + _co2;
             info("CO2: " +_co2.toText());
-            info("Data sum start" +filteredList.get(0).data_sum.toText());
-            var bs = filteredList.get(0).copy(device_id = filteredList.get(0).device_id, data_sum = filteredList.get(0).data_sum + _co2, timestamp = filteredList.get(0).timestamp);
+            var temp = filteredList.get(0).data_sum;
+            EmissionsList = EmissionsList.without(filteredList);
+            info("Data sum start" + temp.toText());
+            // var bs = filteredList.get(0).copy(device_id = filteredList.get(0).device_id, data_sum = filteredList.get(0).data_sum + _co2, timestamp = filteredList.get(0).timestamp);
             // filteredList.get(0).data_sum = filteredList.get(0).data_sum + _co2;
-            info("final" +bs.data_sum.toText());
+            var res = temp.data_sum + _co2;
+            info("final" +res.toText());
+            EmissionsList = EmissionsList.with(EmissionRecord(_device_id, res, _timestamp));
         };
 
 
