@@ -15,7 +15,7 @@ use connector.v1.blockchain.BlockchainType
 
 struct EmissionRecord{
     device_id: Text,
-    data_sum: Number,
+    co2: Number,
     timestamp: Number
 }
 
@@ -26,90 +26,41 @@ protocol[iotDevice] Device(var key: Text, var smartContract: SmartContract, var 
     state on;
 
 
-    var EmissionsList: List<EmissionRecord> = listOf<EmissionRecord>(
-        EmissionRecord("1", 250, 2020),
-        EmissionRecord("1", 260, 2021),
-        EmissionRecord("1", 270, 2022),
-        EmissionRecord("1", 280, 2023),
-        EmissionRecord("2", 290, 2020),
-        EmissionRecord("2", 300, 2021),
-        EmissionRecord("2", 310, 2022),
-        EmissionRecord("2", 320, 2023),
-        EmissionRecord("3", 190, 2020),
-        EmissionRecord("3", 190, 2021),
-        EmissionRecord("3", 180, 2022),
-        EmissionRecord("3", 180, 2023),
-        EmissionRecord("4", 150, 2020),
-        EmissionRecord("4", 150, 2021),
-        EmissionRecord("4", 250, 2022),
-        EmissionRecord("4", 250, 2023),
-    );
+    var EmissionList: List<EmissionRecord> = listOf<EmissionRecord>();
+    var Index: Number = 0;
+    var NumOfDevices: Number = 3;
+    var NumOfData: Number = NumOfDevices * 365;
 
-    var filteredList: List<EmissionRecord> = listOf<EmissionRecord>();
-    // var TestMap: Map<Number, EmissionRecord> = mapOf<Number, EmissionRecord>(
-    //     Pair(2025, EmissionRecord("1", 250, "2025-09-10T18:52:04.417Z")),
-    //     Pair(2025, EmissionRecord("2", 260, "2025-09-10T18:52:04.417Z")),
-    //     Pair(2025, EmissionRecord("3", 270, "2025-09-10T18:52:04.417Z")),
-    //     Pair(2024, EmissionRecord("1", 280, "2024-09-10T18:52:04.417Z")),
-    //     Pair(2024, EmissionRecord("2", 290, "2024-09-10T18:52:04.417Z")),
-    // );
-    // var filteredMap: Map<Number, EmissionRecord> = mapOf<Number, EmissionRecord>();
-
-
-    var org: List<Number> = listOf(1, 100);
-
-    @api
-    permission[iotDevice] HandleData(device_id: Text, co2: Text, timestamp: Text){
-        info(device_id + "|" + co2 + "|" +timestamp);
-
-        // Messwerte pro Organisation(Device) aufsummieren
-        // Summe 1x pro Jahr in Blockchain schreiben
-        
-    }
-
-    @api
     permission[iotDevice] submitConsumptionRequest(_device_id: Text, _co2: Number, _timestamp: Number) {
-        // if(EmissionsList.anymatch(function(x: Text) -> x == device_id)){
-        //    EmissionsList.filter((function(x: Text)-> x == device_id)) == filteredList;
-        // //    filteredList.TakeFirst(1) = 1;
-        // //    EmissionsList.TakeFirst(1).timestamp = timestamp;
-        // }   else {
-        //     EmissionsList.with(EmissionRecord(device_id, data, timestamp));
-        // };
+
+        info("Co2: " + _co2.toText());
+
+        if (EmissionList.findFirstOrNone(function(x: EmissionRecord) -> x.device_id == _device_id && x.timestamp == _timestamp).isPresent()){
+            EmissionList = EmissionList.map(function(x: EmissionRecord) -> {
+                if (x.device_id == _device_id && x.timestamp == _timestamp){
+                    return EmissionRecord(x.device_id, x.co2 + _co2, x.timestamp);
+                    var res = x.co2 + _co2;
+                    info("summe: " + res.toText());
+                }else{
+                    return x;
+                };
+            });
+        } else {
+            EmissionList = EmissionList.with(EmissionRecord(_device_id, _co2, _timestamp));
+        };
 
 
-
-
-        // for (char in _timestamp.toList()){
-        //     info(char.toText());
-        // }
-        // info(_timestamp.toText());
-
-
-        // // TestMap.filter(function(k: Number, v: EmissionRecord) -> k == timestamp && v.device_id == device_id) == filteredMap;
-        info("device_id: " + _device_id.toText());
-        // filteredList = EmissionsList.filter(function(a: EmissionRecord) -> a.device_id == _device_id && a.timestamp == _timestamp);
-        // // filteredMap = TestMap.filter(function(k: Number, v: EmissionRecord) -> v.device_id == device_id);
-        // // // EmissionsList.findFirstOrNone(function(a: EmissionRecord) -> a.device_id == _device_id && a.timestamp == _timestamp);
-        // filteredList = EmissionsList.map(function(a: EmissionRecord) -> a.device_id == _device_id && a.timestamp == _timestamp);
-        // if (filteredList.size() == 0){
-        //     EmissionsList = EmissionsList.with(EmissionRecord(_device_id, _co2, _timestamp));
-        // } else if(filteredList.size() == 1){
-        //     // EmissionRecord temp = filteredList.get(0);
-        //     // temp.data_sum = temp.data_sum + _co2;
-        //     info("CO2: " +_co2.toText());
-        //     var temp = filteredList.get(0).data_sum;
-        //     EmissionsList = EmissionsList.without(filteredList);
-        //     info("Data sum start" + temp.toText());
-        //     // var bs = filteredList.get(0).copy(device_id = filteredList.get(0).device_id, data_sum = filteredList.get(0).data_sum + _co2, timestamp = filteredList.get(0).timestamp);
-        //     // filteredList.get(0).data_sum = filteredList.get(0).data_sum + _co2;
-        //     var res = temp.data_sum + _co2;
-        //     info("final" +res.toText());
-        //     EmissionsList = EmissionsList.with(EmissionRecord(_device_id, res, _timestamp));
-        // };
-
-       this.HandledistributeAnnualTokens[iotDevice](listOf<Text>("0xd22F8f05A8710B787082FE693466037E2dC42548"));
+        if (Index == NumOfData){
+            Index = 0;
+            // ToDo: call to Smart Contract
+        } else {
+            Index = Index + 1;
+        };
+        info(EmissionList.get(0).co2.toText());
     };
+
+
+    //    this.HandledistributeAnnualTokens[iotDevice](listOf<Text>("0xd22F8f05A8710B787082FE693466037E2dC42548"));
 
     permission[iotDevice] HandledistributeAnnualTokens(addresses: List<Text>) {
 notify BlockchainFunctionMessage(BlockchainFunction(
@@ -123,16 +74,7 @@ notify BlockchainFunctionMessage(BlockchainFunction(
 ));
 
 }
-    
 
-
-
-    // var FilteredList: List<EmissionRecord> = listOf<EmissionRecord>();
-
-    var index = 0;
-    var max_index = 100;
-
-    
 
 
 }
