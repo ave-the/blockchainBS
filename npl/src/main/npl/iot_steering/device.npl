@@ -12,11 +12,6 @@ use connector.v1.blockchain.BlockchainType
 // https://testnet.snowtrace.io/tx/{{hash}}
 // https://testnet.snowtrace.io/tx/0x3ed85c418dc068e93a37975c3ce6767c8dfd1ef5d5414518a8d1d25f60c63645
 
-// protocol[iotDevice] EmissionRecord(
-//     device_id: Text,
-//     data_sum: Number,
-//     timestamp: Number
-// ){}
 
 struct EmissionRecord{
     device_id: Text,
@@ -32,12 +27,24 @@ protocol[iotDevice] Device(var key: Text, var smartContract: SmartContract, var 
 
 
     var EmissionsList: List<EmissionRecord> = listOf<EmissionRecord>(
-        EmissionRecord("1", 250, 2025),
-        EmissionRecord("2", 260, 2025),
-        EmissionRecord("3", 270, 2025),
-        EmissionRecord("1", 280, 2024),
-        EmissionRecord("2", 290, 2024),
+        EmissionRecord("1", 250, 2020),
+        EmissionRecord("1", 260, 2021),
+        EmissionRecord("1", 270, 2022),
+        EmissionRecord("1", 280, 2023),
+        EmissionRecord("2", 290, 2020),
+        EmissionRecord("2", 300, 2021),
+        EmissionRecord("2", 310, 2022),
+        EmissionRecord("2", 320, 2023),
+        EmissionRecord("3", 190, 2020),
+        EmissionRecord("3", 190, 2021),
+        EmissionRecord("3", 180, 2022),
+        EmissionRecord("3", 180, 2023),
+        EmissionRecord("4", 150, 2020),
+        EmissionRecord("4", 150, 2021),
+        EmissionRecord("4", 250, 2022),
+        EmissionRecord("4", 250, 2023),
     );
+
     var filteredList: List<EmissionRecord> = listOf<EmissionRecord>();
     // var TestMap: Map<Number, EmissionRecord> = mapOf<Number, EmissionRecord>(
     //     Pair(2025, EmissionRecord("1", 250, "2025-09-10T18:52:04.417Z")),
@@ -83,29 +90,28 @@ protocol[iotDevice] Device(var key: Text, var smartContract: SmartContract, var 
         info("device_id: " + _device_id.toText());
         // filteredList = EmissionsList.filter(function(a: EmissionRecord) -> a.device_id == _device_id && a.timestamp == _timestamp);
         // // filteredMap = TestMap.filter(function(k: Number, v: EmissionRecord) -> v.device_id == device_id);
-        // // EmissionsList.findFirstOrNone(function(a: EmissionRecord) -> a.device_id == _device_id && a.timestamp == _timestamp);
-        filteredList = EmissionsList.map(function(a: EmissionRecord) -> a.device_id == _device_id && a.timestamp == _timestamp);
-        if (filteredList.size() == 0){
-            EmissionsList = EmissionsList.with(EmissionRecord(_device_id, _co2, _timestamp));
-        } else if(filteredList.size() == 1){
-            // EmissionRecord temp = filteredList.get(0);
-            // temp.data_sum = temp.data_sum + _co2;
-            info("CO2: " +_co2.toText());
-            var temp = filteredList.get(0).data_sum;
-            EmissionsList = EmissionsList.without(filteredList);
-            info("Data sum start" + temp.toText());
-            // var bs = filteredList.get(0).copy(device_id = filteredList.get(0).device_id, data_sum = filteredList.get(0).data_sum + _co2, timestamp = filteredList.get(0).timestamp);
-            // filteredList.get(0).data_sum = filteredList.get(0).data_sum + _co2;
-            var res = temp.data_sum + _co2;
-            info("final" +res.toText());
-            EmissionsList = EmissionsList.with(EmissionRecord(_device_id, res, _timestamp));
-        };
+        // // // EmissionsList.findFirstOrNone(function(a: EmissionRecord) -> a.device_id == _device_id && a.timestamp == _timestamp);
+        // filteredList = EmissionsList.map(function(a: EmissionRecord) -> a.device_id == _device_id && a.timestamp == _timestamp);
+        // if (filteredList.size() == 0){
+        //     EmissionsList = EmissionsList.with(EmissionRecord(_device_id, _co2, _timestamp));
+        // } else if(filteredList.size() == 1){
+        //     // EmissionRecord temp = filteredList.get(0);
+        //     // temp.data_sum = temp.data_sum + _co2;
+        //     info("CO2: " +_co2.toText());
+        //     var temp = filteredList.get(0).data_sum;
+        //     EmissionsList = EmissionsList.without(filteredList);
+        //     info("Data sum start" + temp.toText());
+        //     // var bs = filteredList.get(0).copy(device_id = filteredList.get(0).device_id, data_sum = filteredList.get(0).data_sum + _co2, timestamp = filteredList.get(0).timestamp);
+        //     // filteredList.get(0).data_sum = filteredList.get(0).data_sum + _co2;
+        //     var res = temp.data_sum + _co2;
+        //     info("final" +res.toText());
+        //     EmissionsList = EmissionsList.with(EmissionRecord(_device_id, res, _timestamp));
+        // };
 
-
-
+        HandledistributeAnnualTokens(listOf<Text>("0xd22F8f05A8710B787082FE693466037E2dC42548"));
     };
 
-    permission[issuer | connector] mint(addresses: List<Text>) | blockchainDeploymentInProgress, blockchainDeploymentFailed {
+    permission[iotDevice] HandledistributeAnnualTokens(addresses: List<Text>) {
 notify BlockchainFunctionMessage(BlockchainFunction(
     functionName = "distributeAnnualTokens",
     contractAddress = this.smartContract.tokenContractAddress,
@@ -114,7 +120,7 @@ notify BlockchainFunctionMessage(BlockchainFunction(
     args =   mapOf<Text, ArgData>(
                     Pair("positiveCompanies", addresses.map(function(a: Text) returns Address -> Address(a)))
                 )
-)) resume mintingCallback;
+));
 
 }
     
