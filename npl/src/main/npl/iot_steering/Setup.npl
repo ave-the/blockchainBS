@@ -1,4 +1,10 @@
 package iot_steering;
+use connector.v1.blockchain.WalletStorageType;
+use connector.v1.blockchain.WalletType;
+use connector.v1.blockchain.WalletCreate;
+use connector.v1.blockchain.WalletCreateMessage;
+use connector.v1.blockchain.WalletCreateResponse;
+use connector.v1.blockchain.BlockchainStatus;
 
 const walletAlice  = "0xd22F8f05A8710B787082FE693466037E2dC42548";
 const walletBob     = "0xb89b1A1983708f8CEacef949c3229917D50bA4D5";
@@ -85,8 +91,35 @@ function initIotSteering(walletOwner: Text, walletAlice: Text, walletBob: Text, 
         return DeviceGroup(deviceManager, organisations);
     });
 
+    this.createWallet();
+
     return SetupProtocols(
         iotDevice = iotDevice,
         deviceGroups = deviceGroups,
     );
 }
+
+protocol[iotDevice] Test2(){
+    permission[iotDevice] createWallet() {
+    var args = WalletCreate(
+        storageType = WalletStorageType.Vault,
+        walletType = WalletType.Stellar,
+        faucetFund = optionalOf(0)
+    );
+    notify WalletCreateMessage(args) resume createWalletCallback;
+}
+
+@api
+permission[iotDevice] createWalletCallback(res: NotifyResult<WalletCreateResponse>)  {
+    match(res) {
+        is NotifySuccess<WalletCreateResponse> -> match(res.result.status) {
+            BlockchainStatus.Success -> { info("Wallet created");}
+            BlockchainStatus.Failure -> { info("Wallet creation failed");}
+        }
+        // This will never be called -- the blockchain response, including errors, is passed via NotifySuccess.
+        is NotifyFailure -> { }
+    };
+};
+}
+
+
