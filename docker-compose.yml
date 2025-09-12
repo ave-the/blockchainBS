@@ -190,6 +190,8 @@ services:
       IS_PROD: "MISSING"
     volumes:
       - "./blockchain/avalanche/artifacts/contracts/DeviceConsumptionToken.sol/:/alloc/smart-contracts/ethereum/"
+      - "./blockchain/avalanche/artifacts/contracts/AuctionC.sol/:/alloc/smart-contracts/ethereum/"
+      - "./blockchain/avalanche/artifacts/contracts/CO2TradingMarket.sol/:/alloc/smart-contracts/ethereum/"
 
 
   rabbitmq:

@@ -1,0 +1,63 @@
+package iot_steering;
+
+// use connector.v1.blockchain.WalletStorageType;
+// use connector.v1.blockchain.WalletType;
+// use connector.v1.blockchain.WalletCreate;
+// use connector.v1.blockchain.WalletCreateMessage;
+// use connector.v1.blockchain.WalletCreateResponse;
+// use connector.v1.blockchain.BlockchainStatus;
+// use connector.v1.blockchain.WalletFaucetFundResponse;
+// use connector.v1.blockchain.BlockchainType;
+// use connector.v1.blockchain.WalletFaucetFund;
+// use connector.v1.blockchain.WalletFaucetFundMessage;
+
+// protocol[iotDevice] Wallet(){
+//     permission[iotDevice] initialise(_address : Text) {
+//         this.createWallet[iotDevice](_address);
+//     }
+//     permission[iotDevice] createWallet(_adress: Text) {
+//         var args = WalletCreate(
+//             storageType = WalletStorageType.Vault,
+//             walletType = WalletType.Ethereum,
+//             faucetFund = optionalOf(0)
+//         );
+//         notify WalletCreateMessage(args) resume createWalletCallback;
+//         info("Executed WalletCreation");
+//     }
+
+//     @api
+//     permission[iotDevice] createWalletCallback(res: NotifyResult<WalletCreateResponse>)  {
+//         match(res) {
+//             is NotifySuccess<WalletCreateResponse> -> match(res.result.status) {
+//                 BlockchainStatus.Success -> { info("Wallet created");}
+//                 BlockchainStatus.Failure -> { info("Wallet creation failed");}
+//             }
+//             // This will never be called -- the blockchain response, including errors, is passed via NotifySuccess.
+//             is NotifyFailure -> { }
+//         };
+//     };
+
+//     permission[iotDevice] fundWallet(walletAddress: Text) {
+//         var workerWalletFaucetFundArgs = WalletFaucetFund(
+//             address = walletAddress,
+//             amount = 10,
+//             blockchainType = BlockchainType.Ethereum
+//         );
+
+//         notify WalletFaucetFundMessage(
+//             workerWalletFaucetFundArgs
+//         ) resume fundWalletCallback;
+//     };
+
+//     @api
+//     permission[iotDevice] fundWalletCallback(res: NotifyResult<WalletFaucetFundResponse>) {
+//         match (res) {
+//             is NotifySuccess<WalletFaucetFundResponse> -> match (res.result.status) {
+//                 BlockchainStatus.Success -> { info("Wallet funded");}
+//                 BlockchainStatus.Failure -> { info("Wallet could not be funded");}
+//             }
+//             // This will never be called -- the blockchain response, including errors, is passed via NotifySuccess.
+//             is NotifyFailure -> {}
+//         };
+//     };
+// }

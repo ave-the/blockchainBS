@@ -16,3 +16,13 @@ changesets:
         run-only: "HARDHAT"
         # wallets: owner, alice, bob, charlie
         arguments: "0x1A23bbc3fEaE5B05f7f1d66F0a47eeb5c302Ca11, 0xd22F8f05A8710B787082FE693466037E2dC42548, 0xb89b1A1983708f8CEacef949c3229917D50bA4D5, 0xBc2c09120E6bc8e13De366942B987148E66c1911"
+      # - npl-run:
+      #   protocol: iot_steering/SmartContract
+      #   action: init
+      #   # wallets: owner, alice, bob, charlie
+      #   arguments: "0x1A23bbc3fEaE5B05f7f1d66F0a47eeb5c302Ca11, 0xd22F8f05A8710B787082FE693466037E2dC42548"
+      # - npl-run:
+      #   protocol: iot_steering/Wallet
+      #   action: initialise
+      #   # wallets: owner, alice, bob, charlie
+      #   arguments: "0x1A23bbc3fEaE5B05f7f1d66F0a47eeb5c302Ca11, 0xd22F8f05A8710B787082FE693466037E2dC42548, 0xb89b1A1983708f8CEacef949c3229917D50bA4D5, 0xBc2c09120E6bc8e13De366942B987148E66c1911"

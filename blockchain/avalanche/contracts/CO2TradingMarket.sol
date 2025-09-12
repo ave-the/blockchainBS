@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.27;
+pragma solidity ^0.8.20;
 
 import { IERC20 } from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import { SafeERC20 } from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
@@ -7,7 +7,7 @@ import { ReentrancyGuard } from "@openzeppelin/contracts/utils/ReentrancyGuard.s
 
 /// @title COO Sell Pool (only asks): Sellers escrow COO at a fixed price; buyers get best price first.
 /// @notice Price is AVAX (wei) per 1e18 COO. Assumes COO has 18 decimals.
-contract CooSellPool is ReentrancyGuard {
+contract Co2TradingMarket is ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     struct Ask {
@@ -17,6 +17,10 @@ contract CooSellPool is ReentrancyGuard {
         bool active;
     }
 
+    constructor (address _token){
+        coo = IERC20(_token);
+    }
+
     IERC20 public immutable coo;
     uint256 public lastId;
     mapping(uint256 => Ask) public asks;
@@ -24,10 +28,6 @@ contract CooSellPool is ReentrancyGuard {
     event AskCreated(uint256 indexed id, address indexed seller, uint256 price, uint256 amount);
     event AskFilled(uint256 indexed id, address indexed buyer, uint256 tokenAmount, uint256 avaxPaid);
     event AskCancelled(uint256 indexed id, uint256 tokenReturned);
-
-    constructor(IERC20 _coo) {
-        coo = _coo;
-    }
 
     /// @notice Create a sell position ("ask"): escrow amount COO at fixed price.
     /// @param price AVAX per 1e18 COO (wei)

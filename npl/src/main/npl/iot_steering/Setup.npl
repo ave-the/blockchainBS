@@ -5,6 +5,8 @@ use connector.v1.blockchain.WalletCreate;
 use connector.v1.blockchain.WalletCreateMessage;
 use connector.v1.blockchain.WalletCreateResponse;
 use connector.v1.blockchain.BlockchainStatus;
+use connector.v1.blockchain.ArgData
+
 
 const walletAlice  = "0xd22F8f05A8710B787082FE693466037E2dC42548";
 const walletBob     = "0xb89b1A1983708f8CEacef949c3229917D50bA4D5";
@@ -65,13 +67,15 @@ function initIotSteering(walletOwner: Text, walletAlice: Text, walletBob: Text, 
 
     var smartContract = SmartContract[blockchain_worker](
         ownerWalletAddress = walletOwner,
-        customerWalletAddresses = deviceManagers.map(
-            function(dm: DeviceManager) returns Text -> {
-                return dm.wallet;
-            }
-        ).toSet(),
+        "contracts/DeviceConsumptionToken.sol",
+        mapOf<Text, ArgData>(
+                    Pair("initialOwner", walletOwner),
+                    Pair("_oracleAddress", "test"),
+                    Pair("payable_treasury", "test2"))
     );
 
+
+    info("Setup Devices in Setup.npl");
     var deviceGroups = deviceManagers.map(function(dm: DeviceManager) returns DeviceGroup -> {
         var deviceManagerEmail = dm.name + "@example.com";
         var deviceManager = getDeviceManager(deviceManagerEmail);
@@ -91,7 +95,8 @@ function initIotSteering(walletOwner: Text, walletAlice: Text, walletBob: Text, 
         return DeviceGroup(deviceManager, organisations);
     });
 
-    this.createWallet();
+    // this.createWallet();
+
 
     return SetupProtocols(
         iotDevice = iotDevice,
@@ -99,27 +104,27 @@ function initIotSteering(walletOwner: Text, walletAlice: Text, walletBob: Text, 
     );
 }
 
-protocol[iotDevice] Test2(){
-    permission[iotDevice] createWallet() {
-    var args = WalletCreate(
-        storageType = WalletStorageType.Vault,
-        walletType = WalletType.Stellar,
-        faucetFund = optionalOf(0)
-    );
-    notify WalletCreateMessage(args) resume createWalletCallback;
-}
+// protocol[iotDevice] WalletCreation(){
+//     permission[iotDevice] createWallet() {
+//         var args = WalletCreate(
+//             storageType = WalletStorageType.Vault,
+//             walletType = WalletType.Stellar,
+//             faucetFund = optionalOf(0)
+//         );
+//         notify WalletCreateMessage(args) resume createWalletCallback;
+//     }
 
-@api
-permission[iotDevice] createWalletCallback(res: NotifyResult<WalletCreateResponse>)  {
-    match(res) {
-        is NotifySuccess<WalletCreateResponse> -> match(res.result.status) {
-            BlockchainStatus.Success -> { info("Wallet created");}
-            BlockchainStatus.Failure -> { info("Wallet creation failed");}
-        }
-        // This will never be called -- the blockchain response, including errors, is passed via NotifySuccess.
-        is NotifyFailure -> { }
-    };
-};
-}
+//     @api
+//     permission[iotDevice] createWalletCallback(res: NotifyResult<WalletCreateResponse>)  {
+//         match(res) {
+//             is NotifySuccess<WalletCreateResponse> -> match(res.result.status) {
+//                 BlockchainStatus.Success -> { info("Wallet created");}
+//                 BlockchainStatus.Failure -> { info("Wallet creation failed");}
+//             }
+//             // This will never be called -- the blockchain response, including errors, is passed via NotifySuccess.
+//             is NotifyFailure -> { }
+//         };
+//     };
+// }
 
 

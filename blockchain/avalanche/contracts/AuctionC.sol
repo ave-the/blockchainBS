@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-pragma solidity ^0.8.27;
+pragma solidity ^0.8.20;
 
 import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
@@ -9,7 +9,7 @@ import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol
 /// @title COO English Auction (owner starts, anyone can bid; AVAX bids for a COO lot)
 /// @notice Starting price is the minimum opening bid for the whole lot.
 /// @dev COO assumed 18 decimals. Bids in AVAX (wei).
-contract CooAuction is Ownable, ReentrancyGuard {
+contract AuctionC is Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     struct Auction {
@@ -35,8 +35,8 @@ contract CooAuction is Ownable, ReentrancyGuard {
     event Finalized(uint256 indexed id, address winner, uint256 highestBid);
     event Cancelled(uint256 indexed id);
 
-    constructor(address initialOwner, IERC20 _coo) Ownable(initialOwner) {
-        coo = _coo;
+    constructor(address initialOwner, address _tokenAddress) Ownable(initialOwner) {
+        coo = IERC20(_tokenAddress);
     }
 
     /// @notice Owner starts an auction and escrows the COO lot into the contract.

@@ -8,6 +8,15 @@ use connector.v1.blockchain.BlockchainFunctionMessage
 use connector.v1.blockchain.BlockchainFunctionResponse
 use connector.v1.blockchain.BlockchainStatus
 use connector.v1.blockchain.BlockchainType
+use connector.v1.blockchain.BlockchainDeployResponse
+use connector.v1.blockchain.WalletStorageType;
+use connector.v1.blockchain.WalletType;
+use connector.v1.blockchain.WalletCreate;
+use connector.v1.blockchain.WalletCreateMessage;
+use connector.v1.blockchain.WalletCreateResponse;
+use connector.v1.blockchain.WalletFaucetFundResponse;
+use connector.v1.blockchain.WalletFaucetFund;
+use connector.v1.blockchain.WalletFaucetFundMessage;
 
 // https://testnet.snowtrace.io/tx/{{hash}}
 // https://testnet.snowtrace.io/tx/0x3ed85c418dc068e93a37975c3ce6767c8dfd1ef5d5414518a8d1d25f60c63645
@@ -21,9 +30,11 @@ struct EmissionRecord{
 
 
 @api
-protocol[iotDevice] Device(var key: Text, var smartContract: SmartContract, var customerWalletAddress: Text) {
+protocol[iotDevice] Device(var key: Text, var smartContractCO2: SmartContract, var customerWalletAddress: Text) {
     initial state off;
     state on;
+
+    // var wallet: Wallet = Wallet.initialise(this.smartContract.ownerWalletAddress);
 
 
     var EmissionList: List<EmissionRecord> = listOf<EmissionRecord>();
@@ -60,21 +71,95 @@ protocol[iotDevice] Device(var key: Text, var smartContract: SmartContract, var 
     };
 
 
-    //    this.HandledistributeAnnualTokens[iotDevice](listOf<Text>("0xd22F8f05A8710B787082FE693466037E2dC42548"));
+    permission[iotDevice] createWallet() {
+        var args = WalletCreate(
+            storageType = WalletStorageType.Vault,
+            walletType = WalletType.Ethereum,
+            faucetFund = optionalOf(0)
+        );
+        notify WalletCreateMessage(args) resume createWalletCallback;
+        info("Executed WalletCreation");
+    }
 
+    @api
+    permission[iotDevice] createWalletCallback(res: NotifyResult<WalletCreateResponse>)  {
+        match(res) {
+            is NotifySuccess<WalletCreateResponse> -> match(res.result.status) {
+                BlockchainStatus.Success -> { info("Wallet created");}
+                BlockchainStatus.Failure -> { info("Wallet creation failed");}
+            }
+            // This will never be called -- the blockchain response, including errors, is passed via NotifySuccess.
+            is NotifyFailure -> { }
+        };
+    };
+
+    permission[iotDevice] fundWallet(walletAddress: Text) {
+        var workerWalletFaucetFundArgs = WalletFaucetFund(
+            address = walletAddress,
+            amount = 10,
+            blockchainType = BlockchainType.Ethereum
+        );
+
+        notify WalletFaucetFundMessage(
+            workerWalletFaucetFundArgs
+        ) resume fundWalletCallback;
+    };
+
+    @api
+    permission[iotDevice] fundWalletCallback(res: NotifyResult<WalletFaucetFundResponse>) {
+        match (res) {
+            is NotifySuccess<WalletFaucetFundResponse> -> match (res.result.status) {
+                BlockchainStatus.Success -> { info("Wallet funded");}
+                BlockchainStatus.Failure -> { info("Wallet could not be funded");}
+            }
+            // This will never be called -- the blockchain response, including errors, is passed via NotifySuccess.
+            is NotifyFailure -> {}
+        };
+    };
+
+
+
+    // permission[iotDevice] startDistribution() {
+    //     notify BlockchainDeployMessage(
+    //         BlockchainDeploy(
+    //             senderAddress = this.customerWalletAddress,
+    //             compiledContractPath = "contracts\\DeviceConsumptionToken.sol", //ToDo
+    //             blockchainType = BlockchainType.Ethereum,
+    //             args = newSmartContractDeploymentArguments(
+    //                 wallet = this.customerWalletAddress,
+    //                 isin = this.isin,
+    //                 asset = this.offeringName,
+    //                 tickerSymbol = this.tickerSymbol
+    //             )
+    //         )
+    //     ) resume deploymentCallback;
+    //     become blockchainDeploymentInProgress;
+    // };
+
+    @api
+    permission[iotDevice] deploymentCallback(res: NotifyResult<BlockchainDeployResponse>)  {
+        match(res) {
+            is NotifySuccess<BlockchainDeployResponse> -> match(res.result.status) {
+                BlockchainStatus.Success -> {info(res.result.contractAddress.getOrFail().toText());}
+                BlockchainStatus.Failure -> {info(res.result.contractAddress.getOrFail().toText());}
+            }
+            // This will never be called -- the blockchain response, including errors, is passed via NotifySuccess.
+            is NotifyFailure -> { }
+        };
+    };
+
+        //    this.HandledistributeAnnualTokens[iotDevice](listOf<Text>("0xd22F8f05A8710B787082FE693466037E2dC42548"));
+
+    @api
     permission[iotDevice] HandledistributeAnnualTokens(addresses: List<Text>) {
-notify BlockchainFunctionMessage(BlockchainFunction(
-    functionName = "distributeAnnualTokens",
-    contractAddress = this.smartContract.tokenContractAddress,
-    senderAddress = this.smartContract.ownerWalletAddress,
-    blockchainType = BlockchainType.Ethereum,
-    args =   mapOf<Text, ArgData>(
-                    Pair("positiveCompanies", addresses.map(function(a: Text) returns Address -> Address(a)))
-                )
-));
-
-}
-
-
-
+        notify BlockchainFunctionMessage(BlockchainFunction(
+            functionName = "distributeAnnualTokens",
+            contractAddress = this.smartContractCO2.tokenContractAddress,
+            senderAddress = this.smartContractCO2.ownerWalletAddress,
+            blockchainType = BlockchainType.Ethereum,
+            args =   mapOf<Text, ArgData>(
+                            Pair("positiveCompanies", addresses.map(function(a: Text) returns Address -> Address(a)))
+                        )
+        ));
+    }
 }
