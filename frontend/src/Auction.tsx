@@ -2,19 +2,18 @@ import { useEffect, useMemo, useState } from "react";
 import { BrowserProvider, Contract, formatUnits, parseUnits } from "ethers";
 import { AUCTION_ABI, ERC20_ABI } from "./auctionAbi";
 
-const AUCTION = "0xYOUR_AUCTION_ADDRESS";  // <-- set after deploy
-const COO     = "0xYOUR_COO_ADDRESS";       // 18 decimals
-const OWNER   = "0xOWNER_ADDRESS";          // (optional) UI hint to show owner-only buttons
+const AUCTION = "0xYOUR_AUCTION_ADDRESS";
+const COO     = "0xYOUR_COO_ADDRESS";
+const OWNER   = "0xOWNER_ADDRESS";
 
 export default function Auction() {
   const [provider, setProvider] = useState<BrowserProvider>();
   const [account, setAccount] = useState<string>();
   const [auctions, setAuctions] = useState<any[]>([]);
 
-  // form state
-  const [amount, setAmount] = useState("50");        // COO lot
-  const [startPrice, setStartPrice] = useState("1"); // AVAX opening bid
-  const [duration, setDuration] = useState("3600");  // seconds
+  const [amount, setAmount] = useState("50");
+  const [startPrice, setStartPrice] = useState("1");
+  const [duration, setDuration] = useState("3600");
 
   useEffect(() => {
     if ((window as any).ethereum) setProvider(new BrowserProvider((window as any).ethereum));
@@ -36,12 +35,25 @@ export default function Auction() {
     const now = Math.floor(Date.now()/1000);
     for (let i = Number(lid); i >= 1 && rows.length < 50; i--) {
       const a = await auct.auctions(i);
-      if (a.active || Number(a.endTime) + 24*3600 > now) { // show active and recent ended
+      if (a.active || Number(a.endTime) + 24*3600 > now) {
         rows.push({ id:a.id, amountCoo:a.amountCoo, startPrice:a.startPrice, highestBid:a.highestBid,
           highestBidder:a.highestBidder, endTime:a.endTime, active:a.active });
       }
     }
     setAuctions(rows);
+  };
+
+  // API call to backend
+  const notifyBackend = async (auctionId: number) => {
+    try {
+      await fetch("/api/auctionCreated", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: auctionId, creator: account })
+      });
+    } catch (err) {
+      console.error("API call failed:", err);
+    }
   };
 
   const startAuction = async () => {
@@ -50,10 +62,16 @@ export default function Auction() {
     const coo  = new Contract(COO, ERC20_ABI, s);
     const amt = parseUnits(amount, 18);
     const sp  = parseUnits(startPrice, 18);
-    // approve to move COO into escrow
+
     const allowance = await coo.allowance(account, AUCTION);
     if (allowance < amt) await (await coo.approve(AUCTION, amt)).wait();
-    await (await auct.startAuction(amt, sp, BigInt(parseInt(duration)))).wait();
+
+    const tx = await auct.startAuction(amt, sp, BigInt(parseInt(duration)));
+    await tx.wait();
+
+    const lid: bigint = await auct.lastId();
+    await notifyBackend(Number(lid));
+
     await refresh();
   };
 
@@ -93,7 +111,6 @@ export default function Auction() {
       <h2>COO Auctions (Fuji)</h2>
       {!account ? <button onClick={connect}>Connect Wallet</button> : <p>Account: {account}</p>}
 
-      {/* Owner start form */}
       <div style={{ border: "1px solid #333", borderRadius: 8, padding: 12, marginTop: 12 }}>
         <h3>Start Auction (Owner only)</h3>
         <div>Amount COO (lot): <input value={amount} onChange={e=>setAmount(e.target.value)} /></div>
