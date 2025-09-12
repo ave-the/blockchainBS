@@ -7,11 +7,14 @@ use connector.v1.blockchain.BlockchainDeployResponse
 use connector.v1.blockchain.BlockchainStatus
 use connector.v1.blockchain.BlockchainType
 use connector.v1.blockchain.Uint256
+use connector.v1.blockchain.Address
+
 
 @api
 protocol[worker] SmartContract(
     var ownerWalletAddress: Text,
-    var customerWalletAddresses: Set<Text>,
+    var contractName: Text,
+    var args: Map<Text, ArgData>
 ) {
     initial state pending;
     final state deployed;
@@ -31,19 +34,23 @@ protocol[worker] SmartContract(
     var tokenContractDeploymentError: Optional<Text> = optionalOf<Text>();
     var tokenContractDeploymentDate: Optional<DateTime> = optionalOf<DateTime>();
 
+
     permission[worker] deployContract() {
         info("Requesting contract deployment");
+
+
         notify BlockchainDeployMessage(
             BlockchainDeploy(
                 this.ownerWalletAddress,
-                "ethereum/DeviceConsumptionToken.json",
+                this.contractName,
                 BlockchainType.Ethereum,
-                mapOf<Text, ArgData>(
-                    Pair("initialSupply", Uint256(1000000000000))
-                )
+                this.args
             )
         ) resume contractDeploymentCallback;
     };
+
+
+
 
     @api
     permission[worker] contractDeploymentCallback(
@@ -52,10 +59,12 @@ protocol[worker] SmartContract(
         match(res) {
             is NotifySuccess<BlockchainDeployResponse> -> {
                 match(res.result.status) {
-                    BlockchainStatus.Success -> this.contactDeploymentSuccess[worker](
-                        res.result.contractAddress.getOrFail()
-                    )
-                    BlockchainStatus.Failure -> this.contactDeploymentFailure[worker](res.result.details.getOrFail())
+                    BlockchainStatus.Success -> {info("constract deployment successfull");}
+                    BlockchainStatus.Failure -> {info("constract deployment failed");}
+                    // BlockchainStatus.Success -> this.contactDeploymentSuccess[worker](
+                    //     res.result.contractAddress.getOrFail()
+                    // )
+                    // BlockchainStatus.Failure -> this.contactDeploymentFailure[worker](res.result.details.getOrFail())
                 };
             }
             // This should never be called -- the call's result, with error, is passed via NotifySuccess.
@@ -67,7 +76,33 @@ protocol[worker] SmartContract(
         info("Contract deployment finished with address: " + tokenContractAddress);
         this.tokenContractAddress = tokenContractAddress;
         this.tokenContractDeploymentDate = optionalOf(now());
-        become deployed;
+
+        if (this.contractName == "AuctionC"){
+            var smartContract2 = SmartContract[worker](
+                ownerWalletAddress = this.ownerWalletAddress,
+                "contracts/AuctionC.sol",
+                mapOf<Text, ArgData>(Pair("initialOwner", Address(this.ownerWalletAddress)), Pair("_tokenAddress", Address(this.tokenContractAddress)))
+            );
+        };
+
+        if (this.contractName == "DeviceConsumptionToken"){
+            var smartContract1 = SmartContract[worker](
+                ownerWalletAddress = this.ownerWalletAddress,
+                "contracts/CO2TradingMarket.sol",
+                mapOf<Text, ArgData>(Pair("_token", Address(this.tokenContractAddress)))
+            );
+        };
+
+        //         var org: List<Number> = listOf(1, 100);
+        // var organisations: List<Device> = listOf<Device>();
+
+        // for (i in org){
+        //     //ToDo
+        //     var newOrg = Device[iotDevice]("organisation -" + i.toText(), smartContract, smartContract1, smartContract2, dm.wallet);
+        //     organisations = organisations.with(newOrg);
+        //     info(newOrg);
+        // }
+        // become deployed;
     };
 
     permission[worker] contactDeploymentFailure(error: Text) | pending {

@@ -7,6 +7,16 @@ async function main() {
     const billing = await Billing.deploy();
     await billing.deployed();
 
+    const Trading = await hre.ethers.getContractFactory("Co2TradingMarket");
+    const trading = await Trading.deploy();
+    await trading.deployed();
+
+
+    const Auction = await hre.ethers.getContractFactory("Auction");
+    const auction = await Auction.deploy();
+    await auction.deployed();
+
+
     const contractAddress = billing.address;
     console.log("Billing contract deployed to:", contractAddress);
 

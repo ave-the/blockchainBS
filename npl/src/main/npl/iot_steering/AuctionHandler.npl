@@ -1,0 +1,10 @@
+package iot_steering;
+use connector.v1.blockchain.Address
+
+protocol [worker] AuctionHandler (){
+
+    @api
+    permission [worker] bid(_bidder: Address){
+        // connect to smartcontract
+    } 
+}
