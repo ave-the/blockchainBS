@@ -119,22 +119,34 @@ contract DeviceConsumptionToken is ERC20, ERC20Burnable, Ownable, ERC20Permit {
     }
 
     /// @notice Internal function to distribute tokens to positive companies
-    function _distributeToPositiveCompanies(address[] calldata companies, uint256 totalAmount) internal {
-        // Calculate total surplus to determine distribution proportions
-        uint256 totalSurplus;
-        for (uint256 i = 0; i < companies.length; i++) {
-            totalSurplus += surpluses[companies[i]];
+ function _distributeToPositiveCompanies(address[] calldata companies, uint256 totalAmount) internal {
+    // Filter nur Firmen mit echtem (positivem) Surplus
+    uint256 totalPositiveSurplus = 0;
+    uint256 eligibleCount = 0;
+
+    // Zuerst berechne Gesamtsurplus der nur CO₂-positiven Firmen
+    for (uint256 i = 0; i < companies.length; i++) {
+        uint256 s = surpluses[companies[i]];
+        if (s > 0) {
+            totalPositiveSurplus += s;
+            eligibleCount++;
         }
-        
-        require(totalSurplus > 0, "No surplus to distribute");
-        
-        // Distribute tokens proportionally to each company's surplus
-        for (uint256 i = 0; i < companies.length; i++) {
-            uint256 companyShare = (totalAmount * surpluses[companies[i]]) / totalSurplus;
+    }
+
+    require(eligibleCount > 0, "No positive-surplus companies found");
+    require(totalPositiveSurplus > 0, "Total positive surplus is zero");
+
+    // Dann verteile an nur diese Firmen anteilig
+    for (uint256 i = 0; i < companies.length; i++) {
+        uint256 s = surpluses[companies[i]];
+        if (s > 0) {
+            uint256 companyShare = (totalAmount * s) / totalPositiveSurplus;
             _mint(companies[i], companyShare);
             hasReceivedAnnualAllocation[fiscalYear][companies[i]] = true;
         }
     }
+}
+
 
     /// @notice Purchase tokens at fixed price (30% allocation)
     function purchaseTokens(uint256 amount) external payable {
